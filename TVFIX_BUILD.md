@@ -1,0 +1,5 @@
+# TVFIX — Windows / Linux x86
+
+Copy the entire archive into the local GitHub Desktop repository, including `.github`, `regamedll`, `dep`, and `msvc`. Commit and publish. Actions → Build TVFIX Windows and Linux x86 → Run workflow → All / Windows / Linux. Pushes to main/master build both automatically.
+
+Artifacts: TVFIX-Win32/mp.dll and TVFIX-Linux32/cs.so. Linux builds inside Ubuntu 20.04 with GCC multilib and static libstdc++. Back up the original game DLL, stop the server, replace the corresponding file in cstrike/dlls, disable old teleport fixes, and restart. tvfix_mode 1; tvfix_debug 1. Builds and gameplay have not been tested here.

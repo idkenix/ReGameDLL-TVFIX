@@ -251,7 +251,7 @@ void EXT_FUNC GameDLLInit()
 
 	CVAR_REGISTER(&tvfix_mode);
 	CVAR_REGISTER(&tvfix_debug);
-	ALERT(at_console, "[TVFIX] Native ReGameDLL patch loaded\n");
+	ALERT(at_console, "[TVFIX] Native ReGameDLL diagnostic D2 loaded\n");
 	CVAR_REGISTER(&displaysoundlist);
 	CVAR_REGISTER(&timelimit);
 	CVAR_REGISTER(&friendlyfire);

@@ -1,12 +1,19 @@
-name: Build TVFIX Windows x86
+name: Build TVFIX Windows and Linux x86
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Build platform
+        type: choice
+        options: [All, Windows, Linux]
+        default: All
   push:
     branches: [main, master]
 permissions:
   contents: read
 jobs:
-  build:
+  windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'Linux'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +28,9 @@ jobs:
           $sha = $env:GITHUB_SHA.Substring(0,7)
           @"
           #pragma once
+          #define APP_VERSION_C 5,26,0,668
+          #define APP_VERSION_STRD "5.26.0.668"
+          #define APP_VERSION_FLAGS 0x0L
           #define APP_VERSION "5.26.0.668-dev+tvfix"
           #define APP_COMMIT_DATE "$date"
           #define APP_COMMIT_TIME "$time"
@@ -32,14 +42,50 @@ jobs:
         run: |
           msbuild msvc/ReGameDLL.sln /m /t:Build /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /p:PreBuildEventUseInBuild=false /bl:build.binlog
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path msvc/Release/mp.dll)) { throw 'mp.dll not found' }
+          $dll = Get-ChildItem -Recurse -Filter mp.dll | Where-Object { $_.FullName -match 'Release' } | Select-Object -First 1
+          if (!$dll) { throw 'mp.dll not found' }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Copy-Item $dll.FullName artifacts/mp.dll
       - uses: actions/upload-artifact@v4
         with:
           name: TVFIX-Win32
-          path: msvc/Release/mp.dll
+          path: artifacts/mp.dll
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: build-log
+          name: build-log-Windows
           path: build.binlog
+  linux:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'Windows'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in Ubuntu 20.04
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/src" -w /src ubuntu:20.04 bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends gcc g++ g++-multilib cmake make git file ca-certificates
+            git config --global --add safe.directory /src
+            chmod +x regamedll/version/appversion.sh
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSE_STATIC_LIBSTDC=ON
+            cmake --build build --parallel 2
+            mkdir -p artifacts
+            cp build/regamedll/cs.so artifacts/cs.so
+            file artifacts/cs.so | grep "ELF 32-bit"
+            ldd artifacts/cs.so
+            readelf --version-info artifacts/cs.so | grep -oE "GLIBC_[0-9.]+" | sort -Vu
+          ' 2>&1 | tee build-linux.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVFIX-Linux32
+          path: artifacts/cs.so
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log-Linux
+          path: build-linux.log

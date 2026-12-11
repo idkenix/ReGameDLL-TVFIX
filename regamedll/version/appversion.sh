@@ -108,7 +108,8 @@ init()
 		MODIFIED=+m
 	fi
 
-	NEW_VERSION="$MAJOR.$MINOR.$MAINTENANCE.$COMMIT_COUNT-dev$MODIFIED"
+	COMMIT_COUNT=668
+	NEW_VERSION="5.26.0.668-dev+tvfix"
 
 	# Update appversion.h if version has changed or modifications/mixed revisions detected
 	if [ "$NEW_VERSION" != "$OLD_VERSION" ]; then
