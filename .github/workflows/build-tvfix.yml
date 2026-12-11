@@ -1,0 +1,45 @@
+name: Build TVFIX Windows x86
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+        with:
+          vs-version: '[17.0,18.0)'
+      - name: Generate version header
+        shell: pwsh
+        run: |
+          $date = (Get-Date).ToString('MMM dd yyyy', [Globalization.CultureInfo]::InvariantCulture)
+          $time = Get-Date -Format HH:mm:ss
+          $sha = $env:GITHUB_SHA.Substring(0,7)
+          @"
+          #pragma once
+          #define APP_VERSION "5.26.0.668-dev+tvfix"
+          #define APP_COMMIT_DATE "$date"
+          #define APP_COMMIT_TIME "$time"
+          #define APP_COMMIT_SHA "$sha"
+          #define APP_COMMIT_URL "https://github.com/$env:GITHUB_REPOSITORY/commit/"
+          "@ | Set-Content regamedll/version/appversion.h -Encoding ascii
+      - name: Build Release Win32
+        shell: pwsh
+        run: |
+          msbuild msvc/ReGameDLL.sln /m /t:Build /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /p:PreBuildEventUseInBuild=false /bl:build.binlog
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path msvc/Release/mp.dll)) { throw 'mp.dll not found' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVFIX-Win32
+          path: msvc/Release/mp.dll
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.binlog
