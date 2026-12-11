@@ -1719,7 +1719,6 @@ void CTriggerPush::Touch(CBaseEntity *pOther)
 #define SF_TELEPORT_KEEP_VELOCITY 512
 #define SF_TELEPORT_REDIRECT_VELOCITY_WITH_YAW_DESTINATION 1024
 
-extern void TVFix_TraceArm(int index);
 extern void TVFix_Reset(int index);
 extern void TVFix_AngleArm(int index, float oldYaw, float newYaw);
 
@@ -1727,10 +1726,6 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 {
 	entvars_t *pevToucher = pOther->pev;
 	edict_t	*pentTarget = nullptr;
-	if (pOther->IsPlayer() && CVAR_GET_FLOAT("tvfix_debug") > 0)
-	{
-		ALERT(at_console, "[TVFIX-D2] TOUCH id=%d name='%s' target='%s' flags=%d vel=%.2f %.2f %.2f\n", ENTINDEX(ENT(pevToucher)), STRING(pev->targetname), STRING(pev->target), pev->spawnflags, pevToucher->velocity.x, pevToucher->velocity.y, pevToucher->velocity.z);
-	}
 
 	// Only teleport monsters or clients
 	if (!(pevToucher->flags & (FL_CLIENT | FL_MONSTER)))
@@ -1771,7 +1766,7 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 	const char *name = STRING(pev->targetname);
 	const int mode = (int)CVAR_GET_FLOAT("tvfix_mode");
 	const bool saveSpeed = pOther->IsPlayer() && (mode == 1 || mode == 2)
-		&& name && (!Q_stricmp(name, "teleport_save_velocity") || !Q_stricmp(name, "Teleport_SaveSpeed"));
+		&& name && !Q_stricmp(name, "teleport_save_velocity");
 	const Vector oldVelocity = pevToucher->velocity;
 	const float oldYaw = pevToucher->v_angle.y;
 	if (pOther->IsPlayer()) TVFix_Reset(ENTINDEX(ENT(pevToucher)) - 1);
@@ -1851,11 +1846,6 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 			ALERT(at_console, "[TVFIX] Native TP player=%d mode=%d speed=%.2f -> %.2f yaw=%.2f -> %.2f z=%.2f\n",
 				ENTINDEX(ENT(pevToucher)), mode, oldVelocity.Length2D(), velocity.Length2D(), oldYaw, yaw, velocity.z);
 		}
-	}
-	if (pOther->IsPlayer() && CVAR_GET_FLOAT("tvfix_debug") > 0)
-	{
-		ALERT(at_console, "[TVFIX-D2] EXIT id=%d save=%d mode=%d vel=%.2f %.2f %.2f yaw=%.2f origin=%.2f %.2f %.2f\n", ENTINDEX(ENT(pevToucher)), int(saveSpeed), mode, pevToucher->velocity.x, pevToucher->velocity.y, pevToucher->velocity.z, pevToucher->v_angle.y, pevToucher->origin.x, pevToucher->origin.y, pevToucher->origin.z);
-		TVFix_TraceArm(ENTINDEX(ENT(pevToucher)) - 1);
 	}
 }
 

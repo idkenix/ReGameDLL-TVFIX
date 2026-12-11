@@ -10,12 +10,6 @@ char pm_grgszTextureName[MAX_TEXTURES][MAX_TEXTURENAME_LENGHT];
 char pm_grgchTextureType[MAX_TEXTURES];
 
 playermove_t *pmove = nullptr;
-static int tvfixFrames[32];
-static bool tvfixTracing = false;
-void TVFix_TraceArm(int index)
-{
-	if (index >= 0 && index < 32) tvfixFrames[index] = 10;
-}
 // Short server-side bridge for commands queued before svc_setangle arrives.
 struct TVFixAngleState
 {
@@ -33,7 +27,6 @@ void TVFix_Reset(int index)
 {
 	if (index < 0 || index >= 32) return;
 	tvfixAngles[index].active = false;
-	tvfixFrames[index] = 0;
 }
 void TVFix_AngleArm(int index, float oldYaw, float newYaw)
 {
@@ -41,7 +34,7 @@ void TVFix_AngleArm(int index, float oldYaw, float newYaw)
 	TVFix_Reset(index);
 	if (CVAR_GET_FLOAT("tvfix_angles") <= 0 || CVAR_GET_FLOAT("tvfix_mode") <= 0) return;
 	if (Q_fabs(TVFix_Wrap(newYaw - oldYaw)) < 5.0f) return;
-	tvfixAngles[index] = { true, oldYaw, newYaw, gpGlobals->time + 0.5f };
+	tvfixAngles[index] = { true, oldYaw, newYaw, gpGlobals->time + Q_max(0.0f, Q_min(2000.0f, CVAR_GET_FLOAT("tvfix_angle_timeout"))) * 0.001f };
 }
 static bool TVFix_CorrectAngles(int index)
 {
@@ -63,14 +56,7 @@ static bool TVFix_CorrectAngles(int index)
 		return false;
 	}
 	pmove->cmd.viewangles[YAW] = TVFix_Wrap(state.newYaw + fromOld);
-	if (CVAR_GET_FLOAT("tvfix_debug") > 0)
-		pmove->Con_Printf("[TVFIX-D3] ANGLE id=%d raw=%.2f corrected=%.2f\n", index + 1, raw, pmove->cmd.viewangles[YAW]);
 	return true;
-}
-static void TVFix_PM(const char *stage)
-{
-	if (!tvfixTracing) return;
-	pmove->Con_Printf("[TVFIX-D2] %s id=%d frame=%d vel=%.2f %.2f %.2f pos=%.2f %.2f %.2f yaw=%.2f cmdyaw=%.2f fwd=%.2f side=%.2f ground=%d\n", stage, pmove->player_index+1, tvfixFrames[pmove->player_index], pmove->velocity[0], pmove->velocity[1], pmove->velocity[2], pmove->origin[0], pmove->origin[1], pmove->origin[2], pmove->angles[1], pmove->cmd.viewangles[1], pmove->cmd.forwardmove, pmove->cmd.sidemove, pmove->onground);
 }
 
 BOOL g_onladder = FALSE;
@@ -748,8 +734,6 @@ int PM_FlyMove()
 		// See if we can make it from origin to end point.
 		trace = pmove->PM_PlayerTrace(pmove->origin, end, PM_NORMAL, -1);
 
-		if (tvfixTracing)
-			pmove->Con_Printf("[TVFIX-D2] TRACE fraction=%.4f solid=%d startsolid=%d ent=%d normal=%.3f %.3f %.3f\n", trace.fraction, trace.allsolid, trace.startsolid, trace.ent, trace.plane.normal[0], trace.plane.normal[1], trace.plane.normal[2]);
 		allFraction += trace.fraction;
 
 		// If we started in a solid object, or we were in solid space
@@ -1233,8 +1217,6 @@ void EXT_FUNC __API_HOOK(PM_AirAccelerate)(vec_t *wishdir, float wishspeed, floa
 	if (accelspeed > addspeed)
 		accelspeed = addspeed;
 
-	if (tvfixTracing)
-		pmove->Con_Printf("[TVFIX-D3] AIR accel=%.2f friction=%.3f wish=%.2f dir=%.3f %.3f %.3f current=%.2f add=%.2f applied=%.2f\n", accel, pmove->friction, wishspeed, wishdir[0], wishdir[1], wishdir[2], currentspeed, addspeed, accelspeed);
 	// Adjust pmove vel.
 	for (i = 0; i < 3; i++)
 	{
@@ -1396,9 +1378,8 @@ void PM_AirMove_internal()
 		wishspeed = pmove->maxspeed;
 	}
 
-	TVFix_PM("before PM_AirAccelerate");
 	PM_AirAccelerate(wishdir, wishspeed, pmove->movevars->airaccelerate);
-	TVFix_PM("after PM_AirAccelerate");
+
 
 	// Add in any base velocity to the current velocity.
 	VectorAdd(pmove->velocity, pmove->basevelocity, pmove->velocity);
@@ -2977,7 +2958,7 @@ void PM_PlayerMove(qboolean server)
 	if ((pmove->spectator || pmove->iuser1 > 0) && PM_ShouldDoSpectMode())
 	{
 		PM_SpectatorMove();
-		TVFix_PM("before PM_CategorizePosition");		PM_CategorizePosition();		TVFix_PM("after PM_CategorizePosition");
+		PM_CategorizePosition();
 		return;
 	}
 
@@ -2992,7 +2973,7 @@ void PM_PlayerMove(qboolean server)
 	}
 
 	// Now that we are "unstuck", see where we are (waterlevel and type, pmove->onground).
-	TVFix_PM("before PM_CategorizePosition");	PM_CategorizePosition();	TVFix_PM("after PM_CategorizePosition");
+	PM_CategorizePosition();
 
 	// Store off the starting water level
 	pmove->oldwaterlevel = pmove->waterlevel;
@@ -3077,7 +3058,7 @@ void PM_PlayerMove(qboolean server)
 
 		// Perform the move accounting for any base velocity.
 		VectorAdd(pmove->velocity, pmove->basevelocity, pmove->velocity);
-		TVFix_PM("before PM_FlyMove");		PM_FlyMove();		TVFix_PM("after PM_FlyMove");
+		PM_FlyMove();
 		VectorSubtract(pmove->velocity, pmove->basevelocity, pmove->velocity);
 		break;
 
@@ -3091,7 +3072,7 @@ void PM_PlayerMove(qboolean server)
 		if (pmove->waterjumptime != 0.0f)
 		{
 			PM_WaterJump();
-			TVFix_PM("before PM_FlyMove");			PM_FlyMove();			TVFix_PM("after PM_FlyMove");
+			PM_FlyMove();
 
 			// Make sure waterlevel is set correctly
 			PM_CheckWater();
@@ -3129,7 +3110,7 @@ void PM_PlayerMove(qboolean server)
 			VectorSubtract(pmove->velocity, pmove->basevelocity, pmove->velocity);
 
 			// Get a final position
-			TVFix_PM("before PM_CategorizePosition");			PM_CategorizePosition();			TVFix_PM("after PM_CategorizePosition");
+			PM_CategorizePosition();
 		}
 		// Not underwater
 		else
@@ -3152,25 +3133,25 @@ void PM_PlayerMove(qboolean server)
 			if (pmove->onground != -1)
 			{
 				pmove->velocity[2] = 0;
-				TVFix_PM("before PM_Friction");				PM_Friction();				TVFix_PM("after PM_Friction");
+				PM_Friction();
 			}
 
 			// Make sure velocity is valid.
-			TVFix_PM("before PM_CheckVelocity");			PM_CheckVelocity();			TVFix_PM("after PM_CheckVelocity");
+			PM_CheckVelocity();
 
 			// Are we on ground now
 			if (pmove->onground != -1)
 			{
-				TVFix_PM("before PM_WalkMove");				PM_WalkMove();				TVFix_PM("after PM_WalkMove");
+				PM_WalkMove();
 			}
 			else
 			{
 				// Take into account movement when in air.
-				TVFix_PM("before PM_AirMove");				PM_AirMove();				TVFix_PM("after PM_AirMove");
+				PM_AirMove();
 			}
 
 			// Set final flags.
-			TVFix_PM("before PM_CategorizePosition");			PM_CategorizePosition();			TVFix_PM("after PM_CategorizePosition");
+			PM_CategorizePosition();
 
 			// Now pull the base velocity back out.
 			// Base velocity is set if you are on a moving object, like
@@ -3178,7 +3159,7 @@ void PM_PlayerMove(qboolean server)
 			VectorSubtract(pmove->velocity, pmove->basevelocity, pmove->velocity);
 
 			// Make sure velocity is valid.
-			TVFix_PM("before PM_CheckVelocity");			PM_CheckVelocity();			TVFix_PM("after PM_CheckVelocity");
+			PM_CheckVelocity();
 
 			// Add any remaining gravitational component.
 			if (!PM_InWater())
@@ -3350,15 +3331,15 @@ void EXT_FUNC __API_HOOK(PM_Move)(struct playermove_s *ppmove, int server)
 #endif
 
 	const int tvIndex = pmove->player_index;
-	tvfixTracing = server && tvIndex >= 0 && tvIndex < 32 && tvfixFrames[tvIndex] > 0 && CVAR_GET_FLOAT("tvfix_debug") > 0;
-	TVFix_PM("PM begin");
+
+
 	const float rawYaw = pmove->cmd.viewangles[YAW];
 	const bool corrected = server && TVFix_CorrectAngles(tvIndex);
 	PM_PlayerMove((server != 0) ? TRUE : FALSE);
-	TVFix_PM("PM end");
+
 	if (corrected) pmove->cmd.viewangles[YAW] = rawYaw;
-	if (tvfixTracing) --tvfixFrames[tvIndex];
-	tvfixTracing = false;
+
+
 
 	if (pmove->onground != -1)
 		pmove->flags |= FL_ONGROUND;

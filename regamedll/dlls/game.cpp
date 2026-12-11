@@ -2,7 +2,8 @@
 
 static cvar_t tvfix_mode = { "tvfix_mode", "1", 0, 0.0f, nullptr };
 static cvar_t tvfix_angles = { "tvfix_angles", "1", 0, 0.0f, nullptr };
-static cvar_t tvfix_debug = { "tvfix_debug", "1", 0, 0.0f, nullptr };
+static cvar_t tvfix_angle_timeout = { "tvfix_angle_timeout", "500", 0, 0.0f, nullptr };
+static cvar_t tvfix_debug = { "tvfix_debug", "0", 0, 0.0f, nullptr };
 
 cvar_t *g_pskill          = nullptr;
 cvar_t *g_psv_gravity     = nullptr;
@@ -253,7 +254,8 @@ void EXT_FUNC GameDLLInit()
 	CVAR_REGISTER(&tvfix_mode);
 	CVAR_REGISTER(&tvfix_debug);
 	CVAR_REGISTER(&tvfix_angles);
-	ALERT(at_console, "[TVFIX] Native ReGameDLL diagnostic D3 loaded\n");
+	CVAR_REGISTER(&tvfix_angle_timeout);
+	ALERT(at_console, "[TVFIX] ReGameDLL TVFIX 1.0 loaded\n");
 	CVAR_REGISTER(&displaysoundlist);
 	CVAR_REGISTER(&timelimit);
 	CVAR_REGISTER(&friendlyfire);

@@ -46,10 +46,15 @@ jobs:
           if (!$dll) { throw 'mp.dll not found' }
           New-Item -ItemType Directory -Force artifacts | Out-Null
           Copy-Item $dll.FullName artifacts/mp.dll
+          Copy-Item dist/game.cfg artifacts/game.cfg
+          Copy-Item LICENSE artifacts/LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: TVFIX-Win32
-          path: artifacts/mp.dll
+          path: |
+            artifacts/mp.dll
+            artifacts/game.cfg
+            artifacts/LICENSE
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -75,6 +80,7 @@ jobs:
             cmake --build build --parallel 2
             mkdir -p artifacts
             cp build/regamedll/cs.so artifacts/cs.so
+            cp dist/game.cfg LICENSE artifacts/
             file artifacts/cs.so | grep "ELF 32-bit"
             ldd artifacts/cs.so
             readelf --version-info artifacts/cs.so | grep -oE "GLIBC_[0-9.]+" | sort -Vu
@@ -82,7 +88,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TVFIX-Linux32
-          path: artifacts/cs.so
+          path: |
+            artifacts/cs.so
+            artifacts/game.cfg
+            artifacts/LICENSE
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
