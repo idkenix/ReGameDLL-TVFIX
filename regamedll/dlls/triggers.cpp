@@ -1720,6 +1720,8 @@ void CTriggerPush::Touch(CBaseEntity *pOther)
 #define SF_TELEPORT_REDIRECT_VELOCITY_WITH_YAW_DESTINATION 1024
 
 extern void TVFix_TraceArm(int index);
+extern void TVFix_Reset(int index);
+extern void TVFix_AngleArm(int index, float oldYaw, float newYaw);
 
 void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 {
@@ -1772,6 +1774,7 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 		&& name && (!Q_stricmp(name, "teleport_save_velocity") || !Q_stricmp(name, "Teleport_SaveSpeed"));
 	const Vector oldVelocity = pevToucher->velocity;
 	const float oldYaw = pevToucher->v_angle.y;
+	if (pOther->IsPlayer()) TVFix_Reset(ENTINDEX(ENT(pevToucher)) - 1);
 
 	Vector tmp = VARS(pentTarget)->origin;
 
@@ -1840,6 +1843,7 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 			velocity.x = speed * c;
 			velocity.y = speed * s;
 		}
+		TVFix_AngleArm(ENTINDEX(ENT(pevToucher)) - 1, oldYaw, yaw);
 		pevToucher->velocity = velocity;
 		pevToucher->basevelocity = g_vecZero;
 		if (CVAR_GET_FLOAT("tvfix_debug") > 0.0f)

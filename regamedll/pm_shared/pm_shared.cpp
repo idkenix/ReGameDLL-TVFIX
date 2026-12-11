@@ -16,6 +16,57 @@ void TVFix_TraceArm(int index)
 {
 	if (index >= 0 && index < 32) tvfixFrames[index] = 10;
 }
+// Short server-side bridge for commands queued before svc_setangle arrives.
+struct TVFixAngleState
+{
+	bool active;
+	float oldYaw, newYaw, deadline;
+};
+static TVFixAngleState tvfixAngles[32];
+static float TVFix_Wrap(float a)
+{
+	while (a > 180.0f) a -= 360.0f;
+	while (a < -180.0f) a += 360.0f;
+	return a;
+}
+void TVFix_Reset(int index)
+{
+	if (index < 0 || index >= 32) return;
+	tvfixAngles[index].active = false;
+	tvfixFrames[index] = 0;
+}
+void TVFix_AngleArm(int index, float oldYaw, float newYaw)
+{
+	if (index < 0 || index >= 32) return;
+	TVFix_Reset(index);
+	if (CVAR_GET_FLOAT("tvfix_angles") <= 0 || CVAR_GET_FLOAT("tvfix_mode") <= 0) return;
+	if (Q_fabs(TVFix_Wrap(newYaw - oldYaw)) < 5.0f) return;
+	tvfixAngles[index] = { true, oldYaw, newYaw, gpGlobals->time + 0.5f };
+}
+static bool TVFix_CorrectAngles(int index)
+{
+	if (index < 0 || index >= 32) return false;
+	TVFixAngleState &state = tvfixAngles[index];
+	if (!state.active) return false;
+	if (pmove->dead || gpGlobals->time > state.deadline || CVAR_GET_FLOAT("tvfix_angles") <= 0 || CVAR_GET_FLOAT("tvfix_mode") <= 0)
+	{
+		state.active = false;
+		return false;
+	}
+	const float raw = pmove->cmd.viewangles[YAW];
+	const float fromOld = TVFix_Wrap(raw - state.oldYaw);
+	const float fromNew = TVFix_Wrap(raw - state.newYaw);
+	// Once commands are closer to the destination, stop translating them.
+	if (Q_fabs(fromNew) <= Q_fabs(fromOld))
+	{
+		state.active = false;
+		return false;
+	}
+	pmove->cmd.viewangles[YAW] = TVFix_Wrap(state.newYaw + fromOld);
+	if (CVAR_GET_FLOAT("tvfix_debug") > 0)
+		pmove->Con_Printf("[TVFIX-D3] ANGLE id=%d raw=%.2f corrected=%.2f\n", index + 1, raw, pmove->cmd.viewangles[YAW]);
+	return true;
+}
 static void TVFix_PM(const char *stage)
 {
 	if (!tvfixTracing) return;
@@ -1182,6 +1233,8 @@ void EXT_FUNC __API_HOOK(PM_AirAccelerate)(vec_t *wishdir, float wishspeed, floa
 	if (accelspeed > addspeed)
 		accelspeed = addspeed;
 
+	if (tvfixTracing)
+		pmove->Con_Printf("[TVFIX-D3] AIR accel=%.2f friction=%.3f wish=%.2f dir=%.3f %.3f %.3f current=%.2f add=%.2f applied=%.2f\n", accel, pmove->friction, wishspeed, wishdir[0], wishdir[1], wishdir[2], currentspeed, addspeed, accelspeed);
 	// Adjust pmove vel.
 	for (i = 0; i < 3; i++)
 	{
@@ -1343,7 +1396,9 @@ void PM_AirMove_internal()
 		wishspeed = pmove->maxspeed;
 	}
 
+	TVFix_PM("before PM_AirAccelerate");
 	PM_AirAccelerate(wishdir, wishspeed, pmove->movevars->airaccelerate);
+	TVFix_PM("after PM_AirAccelerate");
 
 	// Add in any base velocity to the current velocity.
 	VectorAdd(pmove->velocity, pmove->basevelocity, pmove->velocity);
@@ -3297,8 +3352,11 @@ void EXT_FUNC __API_HOOK(PM_Move)(struct playermove_s *ppmove, int server)
 	const int tvIndex = pmove->player_index;
 	tvfixTracing = server && tvIndex >= 0 && tvIndex < 32 && tvfixFrames[tvIndex] > 0 && CVAR_GET_FLOAT("tvfix_debug") > 0;
 	TVFix_PM("PM begin");
+	const float rawYaw = pmove->cmd.viewangles[YAW];
+	const bool corrected = server && TVFix_CorrectAngles(tvIndex);
 	PM_PlayerMove((server != 0) ? TRUE : FALSE);
 	TVFix_PM("PM end");
+	if (corrected) pmove->cmd.viewangles[YAW] = rawYaw;
 	if (tvfixTracing) --tvfixFrames[tvIndex];
 	tvfixTracing = false;
 

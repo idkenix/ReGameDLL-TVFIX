@@ -314,6 +314,8 @@ BOOL EXT_FUNC ClientConnect(edict_t *pEntity, const char *pszName, const char *p
 
 void EXT_FUNC ClientDisconnect(edict_t *pEntity)
 {
+	extern void TVFix_Reset(int index);
+	TVFix_Reset(ENTINDEX(pEntity) - 1);
 	CBasePlayer *pPlayer = CBasePlayer::Instance(pEntity);
 
 	if (!g_pGameRules->IsGameOver())
@@ -609,6 +611,8 @@ void CheckStartMoney()
 
 void EXT_FUNC ClientPutInServer(edict_t *pEntity)
 {
+	extern void TVFix_Reset(int index);
+	TVFix_Reset(ENTINDEX(pEntity) - 1);
 	entvars_t *pev = &pEntity->v;
 	CBasePlayer *pPlayer = GetClassPtr<CCSPlayer>((CBasePlayer *)pev);
 
