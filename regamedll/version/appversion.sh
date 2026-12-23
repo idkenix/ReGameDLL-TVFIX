@@ -109,7 +109,7 @@ init()
 	fi
 
 	COMMIT_COUNT=668
-	NEW_VERSION="5.26.0.668-dev+tvfix"
+	NEW_VERSION="5.26.0.668-dev+tvfix.1.0.1"
 
 	# Update appversion.h if version has changed or modifications/mixed revisions detected
 	if [ "$NEW_VERSION" != "$OLD_VERSION" ]; then

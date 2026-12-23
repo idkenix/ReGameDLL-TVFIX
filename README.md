@@ -1,114 +1,117 @@
-# ReGameDLL CS — Teleport Velocity Fix (TVFIX)
+# ReGameDLL CS — Teleport Saved Velocity Fix (TVFIX)
 
 [English](#english) · [Русский](#русский) · [Upstream documentation](README.upstream.md)
 
 ## English
 
-An unofficial fork of [ReGameDLL_CS](https://github.com/s1lentq/ReGameDLL_CS), based on 5.26.0.668, for Counter-Strike 1.6 Speedrun, KZ and BunnyHop servers. It preserves player momentum through specially named teleports and compensates for stale client yaw commands after teleportation. This addresses severe braking at high `sv_airaccelerate` without changing that cvar globally.
+TVFIX is a fork of [ReGameDLL_CS](https://github.com/s1lentq/ReGameDLL_CS) 5.26.0.668 for CS 1.6 Speedrun, KZ and BunnyHop servers. It preserves player velocity through selected teleports. If a player holds **A** or **D** while the teleport turns the camera, TVFIX compensates for movement commands that still use the previous view angle. You can keep your current `sv_airaccelerate` setting.
 
 ### Mapping in JACK
 
-![Teleport setup in JACK — schematic illustration](docs/jack_teleport_setup_en.png)
+![JACK setup for a teleport with a 90° turn](docs/jack_teleport_setup_en.png)
 
-1. Create a brush covering the teleport entrance (use the `AAATRIGGER` texture).
+1. Create a brush at the entrance and apply the `AAATRIGGER` texture.
 2. Select the brush, press **Ctrl+T** and choose `trigger_teleport`.
-3. Open its properties (**Alt+Enter**) and set:
+3. Place an `info_teleport_destination` at the exit. Leave enough room for the player.
+4. Open each entity’s properties with **Alt+Enter** and enter the values below.
 
-   | Property | Key | Value |
-   |---|---|---|
-   | Name | `targetname` | `teleport_save_velocity` |
-   | Target | `target` | `exit_01` |
+   | Entity | Name (`targetname`) | Target (`target`) | Angle |
+   |---|---|---|---|
+   | `trigger_teleport` | `teleport_save_velocity` | `exit_01` | — |
+   | `info_teleport_destination` | `exit_01` | — | `90` |
 
-4. With the Entity Tool, place an `info_teleport_destination` at the exit, with enough clearance for the player.
-5. Set its properties:
+5. Set **Angle** to the desired exit direction. The example uses 90°. Compile the map and test it on a server running TVFIX.
 
-   | Property | Key | Value |
-   |---|---|---|
-   | Name | `targetname` | `exit_01` |
-   | Angle / Yaw | `angle` | `90` (example) |
-
-6. Compile the map and test on a server running TVFIX. No special spawnflags or custom FGD are required. Leave optional teleport flags at their defaults.
-
-Use a unique destination name for each exit (`exit_02`, etc.). Every TVFIX entrance uses the same name `teleport_save_velocity`. The old `Teleport_SaveSpeed` name is not supported by this patch. Unmarked teleports retain normal ReGameDLL behavior. Without this fork, the name alone does not preserve momentum.
+Use `teleport_save_velocity` for every entrance that should preserve velocity. Give each exit a unique **Name** such as `exit_01` or `exit_02`. Set the entrance’s **Target** to that name. Other teleports keep their standard behavior. No custom FGD or extra spawnflags are required.
 
 ### Server installation
 
-Back up the existing game library, stop the server and replace `cstrike/dlls/mp.dll` (Windows x86) or `cstrike/dlls/cs.so` (Linux x86) with the corresponding build. Disable other teleport velocity fixes to avoid conflicts. Restart the server and check `game version` and the TVFIX cvars. This is a GameDLL replacement, not a Metamod or AMXX plugin. No custom client DLL is required.
+1. Stop the server and back up the current game library.
+2. Replace `cstrike/dlls/mp.dll` on Windows x86 or `cstrike/dlls/cs.so` on Linux x86.
+3. Disable any other teleport velocity fixes. Copy the TVFIX settings from [dist/game.cfg](dist/game.cfg) into your existing `cstrike/game.cfg`.
+4. Start the server and check `game version` and `sv_teleport_velocity_mode` in the server console.
+
+TVFIX runs inside the server GameDLL. Players do not need to install anything.
 
 ### Configuration
 
-The defaults are included in `dist/game.cfg`. Merge the TVFIX section into your existing `cstrike/game.cfg` (do not overwrite your custom settings):
-
 ```cfg
-tvfix_mode 1
-tvfix_angles 1
-tvfix_angle_timeout 500
-tvfix_debug 0
+sv_teleport_velocity_mode 1
+sv_teleport_velocity_sync 1
+sv_teleport_velocity_timeout 500
+sv_teleport_velocity_debug 0
 ```
 
-| Cvar | Description |
+| Cvar | Behavior |
 |---|---|
-| `tvfix_mode` | `0`: disable; `1`: rotate XY velocity by the change in view yaw; `2`: redirect XY velocity along destination yaw. Both enabled modes preserve Z velocity at teleportation. |
-| `tvfix_angles` | `1`: compensate for stale yaw commands; `0`: disable angle compensation. |
-| `tvfix_angle_timeout` | Maximum correction window in milliseconds (default 500, clamped to 0–2000). Correction stops earlier when the received yaw is closer to the destination yaw. |
-| `tvfix_debug` | `1`: one diagnostic message per marked teleport; `0`: off (default). |
+| `sv_teleport_velocity_mode` | `0` disables TVFIX. `1` rotates horizontal velocity by the change in view angle. `2` directs horizontal velocity along the exit angle. Both active modes preserve vertical velocity, including during a fall. |
+| `sv_teleport_velocity_sync` | `1` corrects movement commands that still use the pre-teleport view angle. `0` disables correction. |
+| `sv_teleport_velocity_timeout` | Maximum correction time in milliseconds (0–2000). Correction ends early when the client’s view angle is closer to the exit angle. `0` disables correction. |
+| `sv_teleport_velocity_debug` | `0` disables logging. `1` prints one diagnostic line per TVFIX teleport. |
 
-Normal movement physics, acceleration and engine velocity limits remain in effect. The correction uses a yaw proximity heuristic, not an explicit client acknowledgment. Extreme latency, rapid mouse turns and repeated teleports should be tested before production deployment. The D3 algorithm was tested on Windows with ReHLDS 3.13.0.788-dev and `sv_airaccelerate 999999`; this cleaned-up release and Linux runtime have not yet been verified.
+**Upgrading from 1.0.0?** Replace the four TVFIX settings in `cstrike/game.cfg` with the block above, keeping your preferred values.
+
+Normal movement physics and engine speed limits still apply. Before deploying, test both strafe directions at high ping, during sharp mouse turns and through consecutive teleports.
 
 ### Build
 
-GitHub Actions → **Build TVFIX Windows and Linux x86** → **Run workflow**. Download `TVFIX-Win32` or `TVFIX-Linux32` from the successful run. See [build instructions](TVFIX_BUILD.md).
+In GitHub Actions, select **Build TVFIX Windows and Linux x86** → **Run workflow**. Download `TVFIX-Win32` or `TVFIX-Linux32` from the successful run. See the [build instructions](TVFIX_BUILD.md).
 
 ## Русский
 
-Неофициальная модификация ReGameDLL_CS 5.26.0.668 для Speedrun, KZ и BunnyHop серверов CS 1.6. Сохраняет скорость при телепортации и компенсирует старые углы команд клиента после поворота камеры. Не требует изменения `sv_airaccelerate`.
+TVFIX — модификация [ReGameDLL_CS](https://github.com/s1lentq/ReGameDLL_CS) 5.26.0.668 для серверов CS 1.6 в режимах Speedrun, KZ и BunnyHop. Она сохраняет скорость игрока при прохождении выбранных телепортов. Если игрок держит **A** или **D**, а телепорт поворачивает камеру, TVFIX корректирует команды движения, которые клиент ещё отправляет с прежним углом обзора. Менять `sv_airaccelerate` не нужно.
 
 ### Настройка в JACK
 
-![Схема настройки телепорта в JACK](docs/jack_teleport_setup_ru.png)
+![Настройка телепорта в JACK с поворотом на 90°](docs/jack_teleport_setup_en.png)
 
-1. Создай браш входа в телепорт с текстурой `AAATRIGGER`.
-2. Выдели его, нажми **Ctrl+T**, выбери `trigger_teleport`.
-3. В свойствах (**Alt+Enter**) укажи:
+1. Создай браш на входе в телепорт и нанеси текстуру `AAATRIGGER`.
+2. Выдели браш, нажми **Ctrl+T** и выбери `trigger_teleport`.
+3. Размести `info_teleport_destination` в точке выхода. Оставь достаточно места для игрока.
+4. Открой свойства каждого объекта через **Alt+Enter** и заполни поля по таблице.
 
-   | Поле | Ключ | Значение |
-   |---|---|---|
-   | Name | `targetname` | `teleport_save_velocity` |
-   | Target | `target` | `exit_01` |
+   | Объект | Name (`targetname`) | Target (`target`) | Angle |
+   |---|---|---|---|
+   | `trigger_teleport` | `teleport_save_velocity` | `exit_01` | — |
+   | `info_teleport_destination` | `exit_01` | — | `90` |
 
-4. Создай точечную энтити `info_teleport_destination` в месте выхода, оставив достаточно свободного пространства для игрока.
-5. Укажи её свойства:
+5. В поле **Angle** задай направление выхода. В примере это 90°. Скомпилируй карту и проверь телепорт на сервере с TVFIX.
 
-   | Поле | Ключ | Значение |
-   |---|---|---|
-   | Name | `targetname` | `exit_01` |
-   | Angle / Yaw | `angle` | `90` (пример) |
+Всем входам, которые должны сохранять скорость, задай имя `teleport_save_velocity`. Каждому выходу дай уникальное имя в поле **Name**, например `exit_01` или `exit_02`. Укажи это же имя в поле **Target** соответствующего входа. Остальные телепорты работают как обычно. Дополнительные флаги и специальный FGD не нужны.
 
-6. Скомпилируй карту и проверь на сервере с TVFIX. Дополнительные флаги и специальный FGD не нужны. Оставь стандартные флаги телепорта.
+### Установка на сервер
 
-Для каждого выхода используй уникальное имя (`exit_02`, `exit_03` и т. д.). Имя всех входов TVFIX одинаковое: `teleport_save_velocity`. Старое имя `Teleport_SaveSpeed` больше не поддерживается. Обычные телепорты работают по стандартным правилам ReGameDLL. На сервере без TVFIX одного имени недостаточно.
+1. Останови сервер и сделай резервную копию текущей игровой библиотеки.
+2. Замени `cstrike/dlls/mp.dll` на Windows x86 или `cstrike/dlls/cs.so` на Linux x86.
+3. Отключи другие плагины сохранения скорости при телепортации. Скопируй блок TVFIX из [dist/game.cfg](dist/game.cfg) в свой `cstrike/game.cfg`.
+4. Запусти сервер и проверь `game version` и `sv_teleport_velocity_mode` в серверной консоли.
 
-### Установка
-
-Сохрани резервную копию оригинальной библиотеки, останови сервер и замени `cstrike/dlls/mp.dll` для Windows x86 или `cstrike/dlls/cs.so` для Linux x86. Отключи другие плагины сохранения скорости телепортов и запусти сервер. Это замена GameDLL, а не плагин AMXX/Metamod. Клиент менять не нужно.
+TVFIX встроен в серверную GameDLL. Игрокам ничего устанавливать не нужно.
 
 ### Квары
 
-Настройки уже добавлены в `dist/game.cfg`. Перенеси блок TVFIX в свой `cstrike/game.cfg`, сохранив остальные настройки сервера.
+```cfg
+sv_teleport_velocity_mode 1
+sv_teleport_velocity_sync 1
+sv_teleport_velocity_timeout 500
+sv_teleport_velocity_debug 0
+```
 
 | Квар | Описание |
 |---|---|
-| `tvfix_mode 1` | `0` — выключить; `1` — повернуть вектор XY на разницу углов обзора; `2` — направить XY строго по углу выхода. Вертикальная скорость сохраняется в обоих режимах. |
-| `tvfix_angles 1` | Компенсация старых углов команд клиента. `0` — отключить. |
-| `tvfix_angle_timeout 500` | Максимальное время коррекции в мс (0–2000). Завершается раньше, когда угол команды становится ближе к углу выхода. |
-| `tvfix_debug 0` | `1` — одна строка на специальный телепорт; `0` — выключить. |
+| `sv_teleport_velocity_mode` | `0` — выключить TVFIX. `1` — повернуть горизонтальный вектор скорости на угол поворота камеры. `2` — направить его вдоль выхода. Оба режима сохраняют вертикальную скорость, в том числе при падении. |
+| `sv_teleport_velocity_sync` | `1` — корректировать команды движения с прежним углом обзора. `0` — отключить коррекцию. |
+| `sv_teleport_velocity_timeout` | Максимальное время коррекции в миллисекундах (0–2000). Коррекция заканчивается раньше, когда угол обзора клиента становится ближе к углу выхода. Значение `0` отключает коррекцию. |
+| `sv_teleport_velocity_debug` | `0` — выключить отладку. `1` — выводить одну строку в консоль при каждом срабатывании телепорта TVFIX. |
 
-Физика движения и ограничения скорости движка сохраняются. Коррекция определяет синхронизацию по близости углов, а не по подтверждению клиента. При высоком пинге и резких движениях мышью необходимы дополнительные тесты. Алгоритм D3 проверялся на Windows с ReHLDS 3.13.0.788-dev и `sv_airaccelerate 999999`; финальная сборка и Linux пока не проверены.
+**При обновлении с 1.0.0** замени четыре настройки TVFIX в `cstrike/game.cfg` блоком выше и перенеси свои значения.
+
+Физика движения и ограничения скорости движка остаются в силе. Перед установкой на основной сервер проверь оба стрейфа при высоком пинге, резких поворотах мыши и прохождении нескольких телепортов подряд.
 
 ### Сборка
 
-В GitHub Actions выбери **Build TVFIX Windows and Linux x86** → **Run workflow**. После успешной сборки скачай `TVFIX-Win32` или `TVFIX-Linux32`. Подробнее: [TVFIX_BUILD.md](TVFIX_BUILD.md).
+В GitHub Actions выбери **Build TVFIX Windows and Linux x86** → **Run workflow**. После успешной сборки скачай `TVFIX-Win32` или `TVFIX-Linux32`. Подробности в [инструкции по сборке](TVFIX_BUILD.md).
 
 ## Credits & license
 
-Based on [ReGameDLL_CS](https://github.com/s1lentq/ReGameDLL_CS). This is an independent modification, not an official upstream release. Original credits and documentation are preserved in [README.upstream.md](README.upstream.md). Licensed under the original [GPL-3.0 license](LICENSE); retain the license and provide corresponding source when distributing binaries.
+TVFIX is an independent fork of [ReGameDLL_CS](https://github.com/s1lentq/ReGameDLL_CS). See [README.upstream.md](README.upstream.md) for the original credits and documentation. When distributing binaries, include the [GPL-3.0 license](LICENSE) and provide the corresponding source code.

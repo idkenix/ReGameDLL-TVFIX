@@ -1,4 +1,5 @@
 #include "precompiled.h"
+#include "teleport_velocity.h" // TVFIX
 
 int gmsgWeapPickup = 0;
 int gmsgHudText = 0;
@@ -314,8 +315,7 @@ BOOL EXT_FUNC ClientConnect(edict_t *pEntity, const char *pszName, const char *p
 
 void EXT_FUNC ClientDisconnect(edict_t *pEntity)
 {
-	extern void TVFix_Reset(int index);
-	TVFix_Reset(ENTINDEX(pEntity) - 1);
+	CTeleportVelocity::ResetState(ENTINDEX(pEntity) - 1); // TVFIX
 	CBasePlayer *pPlayer = CBasePlayer::Instance(pEntity);
 
 	if (!g_pGameRules->IsGameOver())
@@ -611,8 +611,7 @@ void CheckStartMoney()
 
 void EXT_FUNC ClientPutInServer(edict_t *pEntity)
 {
-	extern void TVFix_Reset(int index);
-	TVFix_Reset(ENTINDEX(pEntity) - 1);
+	CTeleportVelocity::ResetState(ENTINDEX(pEntity) - 1); // TVFIX
 	entvars_t *pev = &pEntity->v;
 	CBasePlayer *pPlayer = GetClassPtr<CCSPlayer>((CBasePlayer *)pev);
 
@@ -3673,6 +3672,8 @@ void EXT_FUNC ServerDeactivate()
 
 void EXT_FUNC ServerActivate(edict_t *pEdictList, int edictCount, int clientMax)
 {
+	CTeleportVelocity::ResetAllStates(); // TVFIX
+
 	int i;
 	CBaseEntity *pClass;
 

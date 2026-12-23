@@ -84,6 +84,9 @@
     <ClCompile Include="..\dlls\triggers.cpp">
       <Filter>dlls</Filter>
     </ClCompile>
+    <ClCompile Include="..\dlls\teleport_velocity.cpp">
+      <Filter>dlls</Filter>
+    </ClCompile>
     <ClCompile Include="..\dlls\subs.cpp">
       <Filter>dlls</Filter>
     </ClCompile>
@@ -663,6 +666,9 @@
       <Filter>regamedll</Filter>
     </ClInclude>
     <ClInclude Include="..\dlls\triggers.h">
+      <Filter>dlls</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dlls\teleport_velocity.h">
       <Filter>dlls</Filter>
     </ClInclude>
     <ClInclude Include="..\dlls\subs.h">

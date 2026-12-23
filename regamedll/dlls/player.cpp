@@ -27,6 +27,7 @@
 */
 
 #include "precompiled.h"
+#include "teleport_velocity.h" // TVFIX
 
 BOOL gInitHUD = TRUE;
 
@@ -2080,6 +2081,8 @@ LINK_HOOK_CLASS_VOID_CHAIN(CBasePlayer, Killed, (entvars_t *pevAttacker, int iGi
 
 void EXT_FUNC CBasePlayer::__API_HOOK(Killed)(entvars_t *pevAttacker, int iGib)
 {
+	CTeleportVelocity::ResetState(ENTINDEX(edict()) - 1); // TVFIX
+
 	m_canSwitchObserverModes = false;
 
 	if (m_LastHitGroup == HITGROUP_HEAD)
@@ -5493,6 +5496,8 @@ LINK_HOOK_CLASS_VOID_CHAIN2(CBasePlayer, Spawn)
 
 void EXT_FUNC CBasePlayer::__API_HOOK(Spawn)()
 {
+	CTeleportVelocity::ResetState(ENTINDEX(edict()) - 1); // TVFIX
+
 	int i;
 
 #ifdef REGAMEDLL_FIXES

@@ -339,6 +339,7 @@
     <ClCompile Include="..\dlls\subs.cpp" />
     <ClCompile Include="..\dlls\training_gamerules.cpp" />
     <ClCompile Include="..\dlls\triggers.cpp" />
+    <ClCompile Include="..\dlls\teleport_velocity.cpp" />
     <ClCompile Include="..\dlls\tutor.cpp" />
     <ClCompile Include="..\dlls\tutor_base_states.cpp" />
     <ClCompile Include="..\dlls\tutor_base_tutor.cpp" />
@@ -718,6 +719,7 @@
     <ClInclude Include="..\dlls\training_gamerules.h" />
     <ClInclude Include="..\dlls\trains.h" />
     <ClInclude Include="..\dlls\triggers.h" />
+    <ClInclude Include="..\dlls\teleport_velocity.h" />
     <ClInclude Include="..\dlls\tutor.h" />
     <ClInclude Include="..\dlls\tutor_base_states.h" />
     <ClInclude Include="..\dlls\tutor_base_tutor.h" />

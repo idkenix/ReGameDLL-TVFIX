@@ -1,4 +1,5 @@
 #include "precompiled.h"
+#include "teleport_velocity.h" // TVFIX
 
 BOOL pm_shared_initialized = FALSE;
 
@@ -10,54 +11,6 @@ char pm_grgszTextureName[MAX_TEXTURES][MAX_TEXTURENAME_LENGHT];
 char pm_grgchTextureType[MAX_TEXTURES];
 
 playermove_t *pmove = nullptr;
-// Short server-side bridge for commands queued before svc_setangle arrives.
-struct TVFixAngleState
-{
-	bool active;
-	float oldYaw, newYaw, deadline;
-};
-static TVFixAngleState tvfixAngles[32];
-static float TVFix_Wrap(float a)
-{
-	while (a > 180.0f) a -= 360.0f;
-	while (a < -180.0f) a += 360.0f;
-	return a;
-}
-void TVFix_Reset(int index)
-{
-	if (index < 0 || index >= 32) return;
-	tvfixAngles[index].active = false;
-}
-void TVFix_AngleArm(int index, float oldYaw, float newYaw)
-{
-	if (index < 0 || index >= 32) return;
-	TVFix_Reset(index);
-	if (CVAR_GET_FLOAT("tvfix_angles") <= 0 || CVAR_GET_FLOAT("tvfix_mode") <= 0) return;
-	if (Q_fabs(TVFix_Wrap(newYaw - oldYaw)) < 5.0f) return;
-	tvfixAngles[index] = { true, oldYaw, newYaw, gpGlobals->time + Q_max(0.0f, Q_min(2000.0f, CVAR_GET_FLOAT("tvfix_angle_timeout"))) * 0.001f };
-}
-static bool TVFix_CorrectAngles(int index)
-{
-	if (index < 0 || index >= 32) return false;
-	TVFixAngleState &state = tvfixAngles[index];
-	if (!state.active) return false;
-	if (pmove->dead || gpGlobals->time > state.deadline || CVAR_GET_FLOAT("tvfix_angles") <= 0 || CVAR_GET_FLOAT("tvfix_mode") <= 0)
-	{
-		state.active = false;
-		return false;
-	}
-	const float raw = pmove->cmd.viewangles[YAW];
-	const float fromOld = TVFix_Wrap(raw - state.oldYaw);
-	const float fromNew = TVFix_Wrap(raw - state.newYaw);
-	// Once commands are closer to the destination, stop translating them.
-	if (Q_fabs(fromNew) <= Q_fabs(fromOld))
-	{
-		state.active = false;
-		return false;
-	}
-	pmove->cmd.viewangles[YAW] = TVFix_Wrap(state.newYaw + fromOld);
-	return true;
-}
 
 BOOL g_onladder = FALSE;
 
@@ -3330,16 +3283,14 @@ void EXT_FUNC __API_HOOK(PM_Move)(struct playermove_s *ppmove, int server)
 	pmoveplayer = UTIL_PlayerByIndex(pmove->player_index + 1)->CSPlayer();
 #endif
 
-	const int tvIndex = pmove->player_index;
-
-
+	// TVFIX BEGIN: compensate for stale commands after a marked teleport.
 	const float rawYaw = pmove->cmd.viewangles[YAW];
-	const bool corrected = server && TVFix_CorrectAngles(tvIndex);
+	const bool corrected = server && CTeleportVelocity::UpdateAngleSync(pmove->player_index, pmove->cmd.viewangles[YAW], pmove->dead != 0);
 	PM_PlayerMove((server != 0) ? TRUE : FALSE);
 
-	if (corrected) pmove->cmd.viewangles[YAW] = rawYaw;
-
-
+	if (corrected)
+		pmove->cmd.viewangles[YAW] = rawYaw;
+	// TVFIX END
 
 	if (pmove->onground != -1)
 		pmove->flags |= FL_ONGROUND;

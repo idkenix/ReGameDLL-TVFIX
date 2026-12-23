@@ -1,9 +1,5 @@
 #include "precompiled.h"
-
-static cvar_t tvfix_mode = { "tvfix_mode", "1", 0, 0.0f, nullptr };
-static cvar_t tvfix_angles = { "tvfix_angles", "1", 0, 0.0f, nullptr };
-static cvar_t tvfix_angle_timeout = { "tvfix_angle_timeout", "500", 0, 0.0f, nullptr };
-static cvar_t tvfix_debug = { "tvfix_debug", "0", 0, 0.0f, nullptr };
+#include "teleport_velocity.h" // TVFIX
 
 cvar_t *g_pskill          = nullptr;
 cvar_t *g_psv_gravity     = nullptr;
@@ -251,11 +247,7 @@ void EXT_FUNC GameDLLInit()
 	g_psv_clienttrace = CVAR_GET_POINTER("sv_clienttrace");
 	g_psv_maxvelocity = CVAR_GET_POINTER("sv_maxvelocity");
 
-	CVAR_REGISTER(&tvfix_mode);
-	CVAR_REGISTER(&tvfix_debug);
-	CVAR_REGISTER(&tvfix_angles);
-	CVAR_REGISTER(&tvfix_angle_timeout);
-	ALERT(at_console, "[TVFIX] ReGameDLL TVFIX 1.0 loaded\n");
+	CTeleportVelocity::RegisterCvars(); // TVFIX
 	CVAR_REGISTER(&displaysoundlist);
 	CVAR_REGISTER(&timelimit);
 	CVAR_REGISTER(&friendlyfire);

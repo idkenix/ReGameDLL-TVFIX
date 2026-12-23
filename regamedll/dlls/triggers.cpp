@@ -1,4 +1,5 @@
 #include "precompiled.h"
+#include "teleport_velocity.h" // TVFIX
 
 // Global Savedata for changelevel friction modifier
 TYPEDESCRIPTION CFrictionModifier::m_SaveData[] =
@@ -1719,9 +1720,6 @@ void CTriggerPush::Touch(CBaseEntity *pOther)
 #define SF_TELEPORT_KEEP_VELOCITY 512
 #define SF_TELEPORT_REDIRECT_VELOCITY_WITH_YAW_DESTINATION 1024
 
-extern void TVFix_Reset(int index);
-extern void TVFix_AngleArm(int index, float oldYaw, float newYaw);
-
 void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 {
 	entvars_t *pevToucher = pOther->pev;
@@ -1762,14 +1760,14 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 		return;
 	}
 
-	// TVFIX: only named speedrun teleports, and only players.
-	const char *name = STRING(pev->targetname);
-	const int mode = (int)CVAR_GET_FLOAT("tvfix_mode");
-	const bool saveSpeed = pOther->IsPlayer() && (mode == 1 || mode == 2)
-		&& name && !Q_stricmp(name, "teleport_save_velocity");
-	const Vector oldVelocity = pevToucher->velocity;
+	// TVFIX BEGIN: capture momentum before the original teleport code runs.
+	const CTeleportVelocity::Mode mode = CTeleportVelocity::GetMode(STRING(pev->targetname), pOther->IsPlayer());
+	const bool saveSpeed = mode != CTeleportVelocity::Disabled;
+	const Vector oldVelocity(pevToucher->velocity.x, pevToucher->velocity.y, pevToucher->velocity.z);
 	const float oldYaw = pevToucher->v_angle.y;
-	if (pOther->IsPlayer()) TVFix_Reset(ENTINDEX(ENT(pevToucher)) - 1);
+	if (pOther->IsPlayer())
+		CTeleportVelocity::ResetState(ENTINDEX(ENT(pevToucher)) - 1);
+	// TVFIX END
 
 	Vector tmp = VARS(pentTarget)->origin;
 
@@ -1786,7 +1784,7 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 	UTIL_SetOrigin(pevToucher, tmp);
 
 #ifdef REGAMEDLL_ADD
-	if (saveSpeed || !(pev->spawnflags & SF_TELEPORT_KEEP_ANGLES))
+	if (saveSpeed || !(pev->spawnflags & SF_TELEPORT_KEEP_ANGLES)) // TVFIX
 #endif
 	{
 		pevToucher->angles = pentTarget->v.angles;
@@ -1820,33 +1818,12 @@ void CBaseTrigger::TeleportTouch(CBaseEntity *pOther)
 	}
 #endif
 
+	// TVFIX BEGIN: restore momentum after the original teleport code.
 	if (saveSpeed)
 	{
-		const float yaw = pentTarget->v.angles.y;
-		const float radians = (mode == 1 ? yaw - oldYaw : yaw) * 0.017453292519943295f;
-		const float c = (float)Q_cos(radians);
-		const float s = (float)Q_sin(radians);
-		Vector velocity = oldVelocity;
-		if (mode == 1)
-		{
-			velocity.x = oldVelocity.x * c - oldVelocity.y * s;
-			velocity.y = oldVelocity.x * s + oldVelocity.y * c;
-		}
-		else
-		{
-			const float speed = oldVelocity.Length2D();
-			velocity.x = speed * c;
-			velocity.y = speed * s;
-		}
-		TVFix_AngleArm(ENTINDEX(ENT(pevToucher)) - 1, oldYaw, yaw);
-		pevToucher->velocity = velocity;
-		pevToucher->basevelocity = g_vecZero;
-		if (CVAR_GET_FLOAT("tvfix_debug") > 0.0f)
-		{
-			ALERT(at_console, "[TVFIX] Native TP player=%d mode=%d speed=%.2f -> %.2f yaw=%.2f -> %.2f z=%.2f\n",
-				ENTINDEX(ENT(pevToucher)), mode, oldVelocity.Length2D(), velocity.Length2D(), oldYaw, yaw, velocity.z);
-		}
+		CTeleportVelocity::PreserveVelocity(ENTINDEX(ENT(pevToucher)) - 1, pevToucher, oldVelocity, oldYaw, pentTarget->v.angles.y, mode);
 	}
+	// TVFIX END
 }
 
 LINK_ENTITY_TO_CLASS(trigger_teleport, CTriggerTeleport, CCSTriggerTeleport)

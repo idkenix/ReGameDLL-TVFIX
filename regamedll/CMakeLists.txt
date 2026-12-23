@@ -215,6 +215,7 @@ set(GAMEDLL_SRCS
 	"dlls/subs.cpp"
 	"dlls/training_gamerules.cpp"
 	"dlls/triggers.cpp"
+	"dlls/teleport_velocity.cpp" # TVFIX
 	"dlls/tutor.cpp"
 	"dlls/tutor_base_states.cpp"
 	"dlls/tutor_base_tutor.cpp"
